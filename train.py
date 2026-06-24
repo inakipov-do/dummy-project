@@ -6,16 +6,20 @@ import torch.nn as nn
 import yaml
 from clearml import Task
 from torch.utils.data import DataLoader, TensorDataset
+from tqdm import trange
 
 
-class LogisticRegressionModel(nn.Module):
-    def __init__(self, n_features: int, n_classes: int):
+class MLPModel(nn.Module):
+    def __init__(self, n_features: int, hidden_size: int, n_classes: int):
         super().__init__()
-        self.linear = nn.Linear(n_features, n_classes)
+        self.net = nn.Sequential(
+            nn.Linear(n_features, hidden_size),
+            nn.ReLU(),
+            nn.Linear(hidden_size, n_classes),
+        )
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        # Raw logits — CrossEntropyLoss applies softmax internally
-        return self.linear(x)
+        return self.net(x)
 
 
 def load_config(path: str) -> dict:
@@ -96,7 +100,8 @@ def main():
         project_name=cfg["clearml"]["project_name"],
         task_name=cfg["clearml"]["train_task_name"],
     )
-    cfg = task.connect(cfg)
+    cfg["data"] = task.connect(cfg["data"], name="data")
+    cfg["model"] = task.connect(cfg["model"], name="model")
 
     print("Fetching data artifacts from ClearML...")
     X_train, y_train, X_val, y_val, X_test, y_test = get_data_artifacts(
@@ -111,8 +116,9 @@ def main():
         batch_size=cfg["model"]["batch_size"],
     )
 
-    model = LogisticRegressionModel(
+    model = MLPModel(
         n_features=cfg["data"]["n_features"],
+        hidden_size=cfg["model"]["hidden_size"],
         n_classes=cfg["data"]["n_classes"],
     )
     criterion = nn.CrossEntropyLoss()
@@ -125,7 +131,7 @@ def main():
     logger = task.get_logger()
     n_epochs = cfg["model"]["n_epochs"]
 
-    for epoch in range(1, n_epochs + 1):
+    for epoch in trange(1, n_epochs + 1):
         train_loss = train_epoch(model, train_loader, criterion, optimizer)
         val_acc = evaluate_accuracy(model, val_loader)
 
@@ -135,6 +141,7 @@ def main():
         print(f"Epoch {epoch:3d}/{n_epochs} | loss={train_loss:.4f} | val_acc={val_acc:.4f}")
 
     test_acc = evaluate_accuracy(model, test_loader)
+    logger.report_scalar("Accuracy", "test", value=test_acc, iteration=n_epochs)
     logger.report_single_value("test_accuracy", test_acc)
     print(f"Test accuracy: {test_acc:.4f}")
 

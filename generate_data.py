@@ -48,7 +48,7 @@ def main():
         project_name=cfg["clearml"]["project_name"],
         task_name=cfg["clearml"]["generate_task_name"],
     )
-    cfg = task.connect(cfg)
+    cfg["data"] = task.connect(cfg["data"], name="data")
 
     X_train, y_train, X_val, y_val, X_test, y_test = generate_datasets(cfg)
 
