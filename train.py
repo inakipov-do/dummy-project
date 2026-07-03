@@ -76,6 +76,11 @@ def train_epoch(model, loader, criterion, optimizer) -> float:
     return total_loss / len(loader.dataset)
 
 
+def set_seed(seed: int) -> None:
+    np.random.seed(seed)
+    torch.manual_seed(seed)
+
+
 def evaluate_accuracy(model, loader) -> float:
     model.eval()
     correct = 0
@@ -100,8 +105,13 @@ def main():
         project_name=cfg["clearml"]["project_name"],
         task_name=cfg["clearml"]["train_task_name"],
     )
+
     cfg["data"] = task.connect(cfg["data"], name="data")
     cfg["model"] = task.connect(cfg["model"], name="model")
+
+    seed = cfg["data"]["random_seed"]
+    task.add_tags([f"seed={seed}"])
+    set_seed(seed)
 
     print("Fetching data artifacts from ClearML...")
     X_train, y_train, X_val, y_val, X_test, y_test = get_data_artifacts(
@@ -129,6 +139,7 @@ def main():
     )
 
     logger = task.get_logger()
+    logger.report_single_value("seed", seed)
     n_epochs = cfg["model"]["n_epochs"]
 
     for epoch in trange(1, n_epochs + 1):

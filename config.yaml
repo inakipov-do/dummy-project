@@ -19,3 +19,9 @@ clearml:
   project_name: "LogisticRegressionDemo"
   generate_task_name: "generate_data"
   train_task_name: "train_logistic_regression"
+  dataset_name: "classification_splits"
+  pipeline_name: "seed_sweep_pipeline"
+
+pipeline:
+  seeds: [0, 1, 2, 3, 4]
+  queue: "default"
